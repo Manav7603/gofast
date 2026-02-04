@@ -1,0 +1,6 @@
+
+	s, err := NewPostgresStore(DB)
+	if err != nil {
+		log.Fatal(err)
+	}
+	store = s

@@ -1,0 +1,7 @@
+
+	// CRUD: items
+	app.Get("/api/items", listItemsFiber)
+	app.Get("/api/items/:id", getItemFiber)
+	app.Post("/api/items", createItemFiber)
+	app.Put("/api/items/:id", updateItemFiber)
+	app.Delete("/api/items/:id", deleteItemFiber)

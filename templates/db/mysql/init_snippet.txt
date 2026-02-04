@@ -1,0 +1,4 @@
+
+	if err := initDB(); err != nil {
+		log.Fatal(err)
+	}

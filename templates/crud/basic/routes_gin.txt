@@ -1,0 +1,10 @@
+
+	// CRUD: items
+	items := r.Group("/api/items")
+	{
+		items.GET("", listItemsGin)
+		items.GET("/:id", getItemGin)
+		items.POST("", createItemGin)
+		items.PUT("/:id", updateItemGin)
+		items.DELETE("/:id", deleteItemGin)
+	}

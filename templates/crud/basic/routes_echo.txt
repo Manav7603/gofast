@@ -1,0 +1,7 @@
+
+	// CRUD: items
+	e.GET("/api/items", listItemsEcho)
+	e.GET("/api/items/:id", getItemEcho)
+	e.POST("/api/items", createItemEcho)
+	e.PUT("/api/items/:id", updateItemEcho)
+	e.DELETE("/api/items/:id", deleteItemEcho)

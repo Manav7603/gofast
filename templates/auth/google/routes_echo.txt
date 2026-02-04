@@ -1,0 +1,4 @@
+
+	// Google OAuth routes - implement in auth.go
+	// e.GET("/auth/google", HandleGoogleLogin)
+	// e.GET("/auth/google/callback", HandleGoogleCallback)

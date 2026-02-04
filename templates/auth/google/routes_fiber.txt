@@ -1,0 +1,4 @@
+
+	// Google OAuth routes - implement in auth.go
+	// app.Get("/auth/google", HandleGoogleLogin)
+	// app.Get("/auth/google/callback", HandleGoogleCallback)
