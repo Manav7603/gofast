@@ -1,0 +1,31 @@
+{
+  "name": "create-boiler-plate",
+  "version": "2.0.0",
+  "description": "Production-ready CLI boilerplate generator with TypeScript support",
+  "main": "src/cli.js",
+  "bin": {
+    "create-boiler-plate": "bin/index.js"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "cli",
+    "boilerplate",
+    "generator",
+    "template"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "inquirer": "^8.2.5",
+    "fs-extra": "^11.1.1",
+    "chalk": "^4.1.2"
+  }
+}
+
+
+

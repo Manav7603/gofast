@@ -1,0 +1,16 @@
+{
+  "name": "__PROJECT_NAME__-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p __FRONTEND_PORT__",
+    "build": "next build",
+    "start": "next start -p __FRONTEND_PORT__"
+  },
+  "dependencies": {
+    "next": "^14.0.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}
+

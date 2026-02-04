@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+    "express-session": "^1.17.3",
+    "connect-pg-simple": "^9.0.1",
+    "cookie-parser": "^1.4.6"
+  }
+}
+
+
+
