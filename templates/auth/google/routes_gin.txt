@@ -1,4 +1,5 @@
 
-	// Google OAuth routes - implement in auth.go
-	// r.GET("/auth/google", HandleGoogleLogin)
-	// r.GET("/auth/google/callback", HandleGoogleCallback)
+	r.GET("/auth/google", HandleGoogleLogin)
+	r.GET("/auth/google/callback", HandleGoogleCallback)
+	r.GET("/auth/me", HandleAuthMe)
+	r.POST("/auth/refresh", HandleRefresh)

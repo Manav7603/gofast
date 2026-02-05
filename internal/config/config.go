@@ -33,8 +33,11 @@ type Config struct {
 	Backend         string // gin | fiber | echo
 	Database        string // "" | postgres | mysql | mongodb
 	Auth            string // "" | google
+	UseRefreshToken bool   // when auth=google: issue refresh token and add /auth/refresh (default false)
 	IncludeCRUD     bool
 	IncludeFrontend bool
+	// Env holds env vars collected interactively (DATABASE_URL, GOOGLE_CLIENT_ID, etc.). Written to backend/.env.
+	Env map[string]string
 }
 
 // ValidBackends returns the list of supported backend frameworks.

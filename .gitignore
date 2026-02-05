@@ -11,8 +11,21 @@ test-mem/
 test-pg/
 test-mysql/
 test-mongo/
+test-google/
 my-go-app/
 my-app/
+gofast1/
+gofast2/
+gofast3/
+gofast4/
+gofast5/
+gofast6/
+gofast7/
+gofast8/
+gofast9/
+gofast10/
+testing-12/
+
 
 # Go
 *.exe

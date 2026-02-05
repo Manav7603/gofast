@@ -21,14 +21,22 @@ func Run(templatesRoot fs.FS, cfg *config.Config) error {
 			return err
 		}
 		cfg = &config.Config{
-			ProjectName:     config.SanitizeProjectName(answers.ProjectName),
-			ModulePath:      "example.com/" + config.SanitizeProjectName(answers.ProjectName),
-			Backend:         prompts.BackendToConfig[answers.BackendChoice],
-			Database:        prompts.DatabaseToConfig[answers.DatabaseChoice],
-			Auth:            prompts.AuthToConfig[answers.AuthChoice],
-			IncludeCRUD:     answers.IncludeCRUD,
-			IncludeFrontend: answers.IncludeFrontend,
+			ProjectName:      config.SanitizeProjectName(answers.ProjectName),
+			ModulePath:       "example.com/" + config.SanitizeProjectName(answers.ProjectName),
+			Backend:          prompts.BackendToConfig[answers.BackendChoice],
+			Database:         prompts.DatabaseToConfig[answers.DatabaseChoice],
+			Auth:             prompts.AuthToConfig[answers.AuthChoice],
+			UseRefreshToken:  answers.UseRefreshToken,
+			IncludeCRUD:      answers.IncludeCRUD,
+			IncludeFrontend:  answers.IncludeFrontend,
 		}
+		// Collect env values in terminal so we can write backend/.env (no errors on run)
+		fmt.Println()
+		envVars, err := prompts.AskEnv(cfg)
+		if err != nil {
+			return err
+		}
+		cfg.Env = envVars
 	}
 
 	if !config.IsValidBackend(cfg.Backend) {

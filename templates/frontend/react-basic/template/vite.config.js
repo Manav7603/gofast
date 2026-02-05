@@ -7,7 +7,8 @@ export default defineConfig({
     port: __FRONTEND_PORT__,
     proxy: {
       '/api': { target: 'http://localhost:__BACKEND_PORT__', changeOrigin: true },
-      '/health': { target: 'http://localhost:__BACKEND_PORT__', changeOrigin: true }
+      '/health': { target: 'http://localhost:__BACKEND_PORT__', changeOrigin: true },
+      '/auth': { target: 'http://localhost:__BACKEND_PORT__', changeOrigin: true }
     }
   }
 });

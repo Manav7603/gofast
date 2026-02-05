@@ -5,10 +5,12 @@ __EXTRA_IMPORTS__
 	"net/http"
 	"os"
 
+	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
 )
 
 func main() {
+	_ = godotenv.Load() // load .env from backend/ so env vars are set
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

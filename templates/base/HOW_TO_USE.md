@@ -16,7 +16,11 @@ __DATABASE_NOTE__
 
 ## Authentication (__AUTH_LABEL__)
 
-__AUTH_LABEL__ routes and middleware are stubbed in `auth.go`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then implement the handlers and middleware in `auth.go` using Google OAuth docs.
+When Google OAuth is selected, the backend uses **JWT** for the session (access token, 24h). It implements `/auth/google`, `/auth/google/callback`, `/auth/me`, and optionally `POST /auth/refresh` when `USE_REFRESH_TOKEN=true`. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and optionally `JWT_SECRET` in `.env`.
+
+**Redirect URI (fixes "redirect_uri_mismatch"):** The redirect URI is your **backend** URL, not the frontend. In Google Cloud Console → Credentials → your OAuth 2.0 client → **Authorized redirect URIs**, add exactly: `http://localhost:8080/auth/google/callback` (default). If you run the backend on another port, use `http://localhost:PORT/auth/google/callback` (same as your `PORT`). If you set `BACKEND_URL` (e.g. `https://api.example.com`), use `BACKEND_URL/auth/google/callback` with **no trailing slash**. The value must match exactly what the backend uses.
+
+When the backend starts with Google auth configured, it logs the redirect URI it is using—copy that into Google Console if unsure. Then use **Login with Google** in the frontend to sign in.
 
 ## CRUD
 
@@ -28,7 +32,7 @@ If you included the frontend:
 
 - `cd frontend && npm install && npm run dev`
 - App runs at **http://localhost:5173**
-- It proxies `/api` and `/health` to the backend (port 8080).
+- It proxies `/api`, `/health`, and `/auth` to the backend (port 8080).
 
 ## Troubleshooting
 

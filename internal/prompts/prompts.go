@@ -49,12 +49,13 @@ var AuthToConfig = map[string]string{
 
 // Answers holds raw prompt answers before mapping to Config.
 type Answers struct {
-	ProjectName     string
-	BackendChoice   string
-	DatabaseChoice  string
-	AuthChoice      string
-	IncludeCRUD     bool
-	IncludeFrontend bool
+	ProjectName      string
+	BackendChoice    string
+	DatabaseChoice   string
+	AuthChoice       string
+	UseRefreshToken  bool
+	IncludeCRUD      bool
+	IncludeFrontend  bool
 }
 
 // Ask runs interactive prompts and returns answers.
@@ -106,6 +107,14 @@ func Ask() (*Answers, error) {
 			},
 		},
 		{
+			Name: "UseRefreshToken",
+			Prompt: &survey.Confirm{
+				Message: "Use refresh token for longer sessions? (Google OAuth only)",
+				Help:    "When yes, backend issues a refresh token so the frontend can get new access tokens without re-login. Only applies if you chose Google OAuth.",
+				Default: false,
+			},
+		},
+		{
 			Name: "IncludeCRUD",
 			Prompt: &survey.Confirm{
 				Message: "Include basic CRUD example?",
@@ -129,4 +138,102 @@ func Ask() (*Answers, error) {
 
 func isAlnum(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+}
+
+// DefaultDatabaseURL returns a default connection string for the given database and project name.
+func DefaultDatabaseURL(db, projectName string) string {
+	switch db {
+	case config.DBPostgres:
+		return "postgres://localhost:5432/" + projectName + "?sslmode=disable"
+	case config.DBMySQL:
+		return "root@tcp(localhost:3306)/" + projectName
+	case config.DBMongoDB:
+		return "mongodb://localhost:27017"
+	default:
+		return ""
+	}
+}
+
+// EnvAnswers holds answers from AskEnv (field names match survey Name).
+type EnvAnswers struct {
+	PORT                 string
+	DATABASE_URL         string
+	GOOGLE_CLIENT_ID     string
+	GOOGLE_CLIENT_SECRET string
+}
+
+// AskEnv prompts for env values when database or auth is selected. Returns a map of key=value for backend/.env.
+func AskEnv(cfg *config.Config) (map[string]string, error) {
+	env := make(map[string]string)
+
+	qs := []*survey.Question{
+		{
+			Name: "PORT",
+			Prompt: &survey.Input{
+				Message: "Backend PORT:",
+				Default: "8080",
+			},
+		},
+	}
+
+	if cfg.HasDatabase() {
+		qs = append(qs, &survey.Question{
+			Name: "DATABASE_URL",
+			Prompt: &survey.Input{
+				Message: "DATABASE_URL (" + databaseLabel(cfg.Database) + "):",
+				Default: DefaultDatabaseURL(cfg.Database, cfg.ProjectName),
+			},
+		})
+	}
+
+	if cfg.HasAuth() {
+		qs = append(qs,
+			&survey.Question{
+				Name: "GOOGLE_CLIENT_ID",
+				Prompt: &survey.Input{
+					Message: "Google OAuth Client ID:",
+					Help:    "From Google Cloud Console → Credentials",
+				},
+			},
+			&survey.Question{
+				Name: "GOOGLE_CLIENT_SECRET",
+				Prompt: &survey.Password{
+					Message: "Google OAuth Client Secret:",
+				},
+			},
+		)
+	}
+
+	var answers EnvAnswers
+	if err := survey.Ask(qs, &answers); err != nil {
+		return nil, err
+	}
+
+	if answers.PORT != "" {
+		env["PORT"] = answers.PORT
+	}
+	if answers.DATABASE_URL != "" {
+		env["DATABASE_URL"] = answers.DATABASE_URL
+	}
+	if answers.GOOGLE_CLIENT_ID != "" {
+		env["GOOGLE_CLIENT_ID"] = answers.GOOGLE_CLIENT_ID
+	}
+	if answers.GOOGLE_CLIENT_SECRET != "" {
+		env["GOOGLE_CLIENT_SECRET"] = answers.GOOGLE_CLIENT_SECRET
+	}
+
+	return env, nil
+}
+
+func databaseLabel(db string) string {
+	switch db {
+	case config.DBPostgres:
+		return "PostgreSQL"
+	case config.DBMySQL:
+		return "MySQL"
+	case config.DBMongoDB:
+		return "MongoDB"
+	default:
+		return "None"
+	}
 }

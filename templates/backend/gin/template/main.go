@@ -6,9 +6,11 @@ __EXTRA_IMPORTS__
 	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 )
 
 func main() {
+	_ = godotenv.Load() // load .env from project root (backend/) so env vars are set
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

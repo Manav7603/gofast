@@ -51,6 +51,12 @@ func Generate(cfg *config.Config, targetDir string, templatesRoot fs.FS) error {
 		if err := copier.CopyFSFromRoot(templatesRoot, authPath, backendDest); err != nil {
 			return err
 		}
+		// Keep only auth handlers for selected backend
+		for _, b := range []string{"gin", "fiber", "echo"} {
+			if b != cfg.Backend {
+				_ = os.Remove(filepath.Join(backendDest, "auth_"+b+".go"))
+			}
+		}
 	}
 
 	// 5) CRUD (optional)
@@ -81,11 +87,18 @@ func Generate(cfg *config.Config, targetDir string, templatesRoot fs.FS) error {
 		return err
 	}
 
-	// 8) Write backend .env.example (env template)
-	envContent := buildEnvExampleContent(cfg)
-	if envContent != "" {
-		envPath := filepath.Join(backendDest, ".env.example")
+	// 8) Write backend .env (from collected values) and .env.example (template)
+	if len(cfg.Env) > 0 {
+		envContent := buildEnvFileContent(cfg)
+		envPath := filepath.Join(backendDest, ".env")
 		if err := os.WriteFile(envPath, []byte(envContent), 0644); err != nil {
+			return err
+		}
+	}
+	envExampleContent := buildEnvExampleContent(cfg)
+	if envExampleContent != "" {
+		envExamplePath := filepath.Join(backendDest, ".env.example")
+		if err := os.WriteFile(envExamplePath, []byte(envExampleContent), 0644); err != nil {
 			return err
 		}
 	}
@@ -212,7 +225,7 @@ func buildSetupInstructions(cfg *config.Config) string {
 		b.WriteString("2. **Database**\n   Set `DATABASE_URL` (see Environment variables below). Start PostgreSQL/MySQL/MongoDB locally or with Docker.\n\n")
 	}
 	if cfg.HasAuth() {
-		b.WriteString("3. **Auth (Google)**\n   Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Configure redirect URI in Google Cloud Console.\n\n")
+		b.WriteString("3. **Auth (Google)**\n   Session uses **JWT** (access token, 24h). Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and optionally `JWT_SECRET` in `.env`. In Google Cloud Console → Credentials → your OAuth client, add **Authorized redirect URI** = your **backend** URL + `/auth/google/callback` (e.g. `http://localhost:8080/auth/google/callback`; no trailing slash). If you use a different port, the redirect URI must use that same port (or set `BACKEND_URL`). The backend logs the redirect URI on startup—use that exact value in Google Console to avoid `redirect_uri_mismatch`. Optionally set `USE_REFRESH_TOKEN=true` for refresh token flow (frontend can get new access tokens without re-login).\n\n")
 	}
 	if cfg.IncludeFrontend {
 		b.WriteString("4. **Frontend**\n   ```bash\n   cd frontend\n   npm install\n   npm run dev\n   ```\n   App: `http://localhost:5173`\n")
@@ -229,6 +242,9 @@ func buildEnvVars(cfg *config.Config) string {
 	if cfg.HasAuth() {
 		b.WriteString("- `GOOGLE_CLIENT_ID` – Google OAuth client ID\n")
 		b.WriteString("- `GOOGLE_CLIENT_SECRET` – Google OAuth client secret\n")
+		b.WriteString("- `JWT_SECRET` – (optional) JWT signing secret; defaults to GOOGLE_CLIENT_SECRET or a placeholder\n")
+		b.WriteString("- `USE_REFRESH_TOKEN` – (optional) set to `true` to enable refresh token flow (longer sessions)\n")
+		b.WriteString("- `BACKEND_URL` – (optional) base URL of backend for OAuth redirect; if unset, uses `http://localhost:PORT`\n")
 	}
 	return b.String()
 }
@@ -246,7 +262,9 @@ func buildAPIEndpoints(cfg *config.Config) string {
 	}
 	if cfg.HasAuth() {
 		b.WriteString("- `GET /auth/google` – start Google login\n")
-		b.WriteString("- `GET /auth/google/callback` – OAuth callback (implement in auth.go)\n")
+		b.WriteString("- `GET /auth/google/callback` – OAuth callback\n")
+		b.WriteString("- `GET /auth/me` – current user (Bearer JWT)\n")
+		b.WriteString("- `POST /auth/refresh` – exchange refresh token for new JWT (body: `{\"refresh_token\":\"...\"}`)\n")
 	}
 	return b.String()
 }
@@ -264,6 +282,40 @@ func buildHowToUse(cfg *config.Config) string {
 	}
 	if cfg.IncludeFrontend {
 		b.WriteString("\n## Frontend\n\n```bash\ncd frontend && npm install && npm run dev\n```\n")
+	}
+	return b.String()
+}
+
+// buildEnvFileContent returns the content for backend/.env from cfg.Env (collected in terminal).
+func buildEnvFileContent(cfg *config.Config) string {
+	var b strings.Builder
+	b.WriteString("# Generated from your terminal answers. Do not commit.\n")
+	port := cfg.Env["PORT"]
+	if port == "" {
+		port = "8080"
+	}
+	b.WriteString("PORT=" + port + "\n")
+	if v := cfg.Env["DATABASE_URL"]; v != "" {
+		b.WriteString("DATABASE_URL=" + v + "\n")
+	}
+	if v := cfg.Env["GOOGLE_CLIENT_ID"]; v != "" {
+		b.WriteString("GOOGLE_CLIENT_ID=" + v + "\n")
+	}
+	if v := cfg.Env["GOOGLE_CLIENT_SECRET"]; v != "" {
+		b.WriteString("GOOGLE_CLIENT_SECRET=" + v + "\n")
+	}
+	if cfg.HasAuth() {
+		if v := cfg.Env["FRONTEND_URL"]; v != "" {
+			b.WriteString("FRONTEND_URL=" + v + "\n")
+		} else {
+			b.WriteString("FRONTEND_URL=http://localhost:5173\n")
+		}
+		if v := cfg.Env["JWT_SECRET"]; v != "" {
+			b.WriteString("JWT_SECRET=" + v + "\n")
+		}
+		if cfg.UseRefreshToken {
+			b.WriteString("USE_REFRESH_TOKEN=true\n")
+		}
 	}
 	return b.String()
 }
@@ -288,9 +340,12 @@ func buildEnvExampleContent(cfg *config.Config) string {
 		}
 	}
 	if cfg.HasAuth() {
-		b.WriteString("# Google OAuth\n")
+		b.WriteString("# Google OAuth (session uses JWT; set USE_REFRESH_TOKEN=true for refresh token flow)\n")
 		b.WriteString("GOOGLE_CLIENT_ID=\n")
 		b.WriteString("GOOGLE_CLIENT_SECRET=\n")
+		b.WriteString("JWT_SECRET=\n")
+		b.WriteString("FRONTEND_URL=http://localhost:5173\n")
+		b.WriteString("USE_REFRESH_TOKEN=false\n")
 	}
 	return b.String()
 }

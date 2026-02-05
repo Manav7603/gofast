@@ -29,6 +29,7 @@ You will be asked:
 - **Authentication:** None or Google OAuth
 - **Include basic CRUD example?** (yes/no)
 - **Include basic React frontend?** (yes/no)
+- **Env values** (only in interactive mode): PORT, and if you chose database or Google auth — DATABASE_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. These are written to **backend/.env** so the backend runs without missing-env errors.
 
 ### Non-interactive (flags)
 
@@ -42,9 +43,10 @@ You will be asked:
 | `-name`    | Project name (required for non-interactive) | `my-app`                    |
 | `-backend` | Backend framework                    | `gin`, `fiber`, `echo`            |
 | `-database`| Database                             | `none`, `postgres`, `mysql`, `mongodb` |
-| `-auth`    | Authentication                       | `none`, `google`                  |
-| `-crud`    | Include basic CRUD example           | `true`, `false` (default: true)   |
-| `-frontend`| Include basic React frontend         | `true`, `false` (default: true)   |
+| `-auth`         | Authentication                       | `none`, `google`                  |
+| `-refresh-token`| Use refresh token (when auth=google)  | `true`, `false` (default: false)  |
+| `-crud`         | Include basic CRUD example           | `true`, `false` (default: true)   |
+| `-frontend`     | Include basic React frontend         | `true`, `false` (default: true)   |
 
 ---
 
