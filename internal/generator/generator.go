@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"goboilerplate/internal/config"
-	"goboilerplate/internal/copier"
-	"goboilerplate/internal/replacer"
+	"github.com/manavpandya/Goboilerplate/internal/config"
+	"github.com/manavpandya/Goboilerplate/internal/copier"
+	"github.com/manavpandya/Goboilerplate/internal/replacer"
 )
 
 const templatePrefix = "templates/"
@@ -56,6 +56,14 @@ func Generate(cfg *config.Config, targetDir string, templatesRoot fs.FS) error {
 			if b != cfg.Backend {
 				_ = os.Remove(filepath.Join(backendDest, "auth_"+b+".go"))
 			}
+		}
+	}
+
+	// 4b) Users table (when auth + database: one user_<db>.go)
+	if cfg.HasAuth() && cfg.HasDatabase() {
+		usersPath := templatePrefix + "users/" + cfg.Database + "/template"
+		if err := copier.CopyFSFromRoot(templatesRoot, usersPath, backendDest); err != nil {
+			return err
 		}
 	}
 
@@ -115,8 +123,10 @@ func buildContext(cfg *config.Config, templatesRoot fs.FS) map[string]string {
 		"__FRONTEND_PORT__":    "5173",
 		"__EXTRA_IMPORTS__":    "",
 		"__DB_INIT__":          "",
+		"__USER_DB_INIT__":     "",
 		"__STORE_INIT__":      "",
 		"__AUTH_MIDDLEWARE__":  "",
+		"__AFTER_EXCHANGE_USER__": "",
 		"__AUTH_ROUTES__":     "",
 		"__CRUD_ROUTES__":     "",
 	}
@@ -127,6 +137,14 @@ func buildContext(cfg *config.Config, templatesRoot fs.FS) map[string]string {
 	// Database init snippet
 	if cfg.HasDatabase() {
 		ctx["__DB_INIT__"] = readSnippet(templatesRoot, templatePrefix+"db/"+cfg.Database+"/init_snippet.txt")
+	}
+
+	// Users table init (when auth + database: create users table and set __AFTER_EXCHANGE_USER__ for EnsureUser)
+	if cfg.HasAuth() && cfg.HasDatabase() {
+		ctx["__USER_DB_INIT__"] = readSnippet(templatesRoot, templatePrefix+"users/init_snippet.txt")
+		ctx["__AFTER_EXCHANGE_USER__"] = readSnippet(templatesRoot, templatePrefix+"auth/google/after_exchange_with_db.txt")
+	} else if cfg.HasAuth() {
+		ctx["__AFTER_EXCHANGE_USER__"] = readSnippet(templatesRoot, templatePrefix+"auth/google/after_exchange_no_db.txt")
 	}
 
 	// Store init: memory when CRUD without DB, or DB-backed store when CRUD + DB

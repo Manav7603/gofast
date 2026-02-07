@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"goboilerplate/internal/cli"
-	"goboilerplate/internal/config"
+	"github.com/manavpandya/Goboilerplate/internal/cli"
+	"github.com/manavpandya/Goboilerplate/internal/config"
 )
 
 func main() {

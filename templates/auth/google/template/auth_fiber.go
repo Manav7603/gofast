@@ -1,8 +1,26 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v2"
 )
+
+// AuthMiddleware parses Bearer JWT and sets user_id in context. Next handlers can use c.Locals("user_id").
+func AuthMiddleware(c *fiber.Ctx) error {
+	auth := c.Get("Authorization")
+	if len(auth) < 8 || !strings.HasPrefix(auth, "Bearer ") {
+		return c.Next()
+	}
+	userID, email, name, err := parseJWT(auth[7:])
+	if err != nil {
+		return c.Next()
+	}
+	c.Locals("user_id", userID)
+	c.Locals("user_email", email)
+	c.Locals("user_name", name)
+	return c.Next()
+}
 
 func HandleGoogleLogin(c *fiber.Ctx) error {
 	state, err := randomState()
@@ -26,19 +44,20 @@ func HandleGoogleCallback(c *fiber.Ctx) error {
 		return c.Redirect(getFrontendURL()+"?error=no_code", fiber.StatusTemporaryRedirect)
 	}
 
-	email, name, err := exchangeCodeAndGetUser(c.Context(), code)
+	email, name, googleID, err := exchangeCodeAndGetUser(c.Context(), code)
 	if err != nil {
 		return c.Redirect(getFrontendURL()+"?error=exchange_failed", fiber.StatusTemporaryRedirect)
 	}
+__AFTER_EXCHANGE_USER__
 
-	token, err := createJWT(email, name)
+	token, err := createJWT(userID, email, name)
 	if err != nil {
 		return c.Redirect(getFrontendURL()+"?error=token_failed", fiber.StatusTemporaryRedirect)
 	}
 
 	redirectURL := getFrontendURL() + "#token=" + token
 	if useRefreshTokenEnabled() {
-		refreshTok, err := createRefreshToken(email, name)
+		refreshTok, err := createRefreshToken(userID, email, name)
 		if err == nil {
 			redirectURL += "&refresh_token=" + refreshTok
 		}
@@ -65,10 +84,10 @@ func HandleAuthMe(c *fiber.Ctx) error {
 	if len(auth) < 8 || auth[:7] != "Bearer " {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "missing or invalid token"})
 	}
-	email, name, err := parseJWT(auth[7:])
+	userID, email, name, err := parseJWT(auth[7:])
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid token"})
 	}
-	return c.JSON(fiber.Map{"email": email, "name": name})
+	return c.JSON(fiber.Map{"user_id": userID, "email": email, "name": name})
 }
 

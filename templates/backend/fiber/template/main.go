@@ -15,6 +15,7 @@ func main() {
 		port = "8080"
 	}
 __DB_INIT__
+__USER_DB_INIT__
 __STORE_INIT__
 
 	app := fiber.New()

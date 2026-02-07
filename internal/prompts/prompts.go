@@ -3,7 +3,7 @@ package prompts
 import (
 	"fmt"
 
-	"goboilerplate/internal/config"
+	"github.com/manavpandya/Goboilerplate/internal/config"
 
 	"github.com/AlecAivazis/survey/v2"
 )

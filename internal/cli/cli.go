@@ -5,9 +5,9 @@ import (
 	"io/fs"
 	"path/filepath"
 
-	"goboilerplate/internal/config"
-	"goboilerplate/internal/generator"
-	"goboilerplate/internal/prompts"
+	"github.com/manavpandya/Goboilerplate/internal/config"
+	"github.com/manavpandya/Goboilerplate/internal/generator"
+	"github.com/manavpandya/Goboilerplate/internal/prompts"
 )
 
 // Run runs the CLI: if cfg is nil, prompts interactively; then validate and generate.

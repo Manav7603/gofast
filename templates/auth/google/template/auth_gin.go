@@ -2,9 +2,30 @@ package main
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
+
+// AuthMiddleware parses Bearer JWT and sets user_id (and email, name) in context. Next handlers can use c.GetString("user_id").
+func AuthMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		auth := c.GetHeader("Authorization")
+		if len(auth) < 8 || !strings.HasPrefix(auth, "Bearer ") {
+			c.Next()
+			return
+		}
+		userID, email, name, err := parseJWT(auth[7:])
+		if err != nil {
+			c.Next()
+			return
+		}
+		c.Set("user_id", userID)
+		c.Set("user_email", email)
+		c.Set("user_name", name)
+		c.Next()
+	}
+}
 
 func HandleGoogleLogin(c *gin.Context) {
 	state, err := randomState()
@@ -31,13 +52,14 @@ func HandleGoogleCallback(c *gin.Context) {
 		return
 	}
 
-	email, name, err := exchangeCodeAndGetUser(c.Request.Context(), code)
+	email, name, googleID, err := exchangeCodeAndGetUser(c.Request.Context(), code)
 	if err != nil {
 		c.Redirect(http.StatusTemporaryRedirect, getFrontendURL()+"?error=exchange_failed")
 		return
 	}
+__AFTER_EXCHANGE_USER__
 
-	token, err := createJWT(email, name)
+	token, err := createJWT(userID, email, name)
 	if err != nil {
 		c.Redirect(http.StatusTemporaryRedirect, getFrontendURL()+"?error=token_failed")
 		return
@@ -45,7 +67,7 @@ func HandleGoogleCallback(c *gin.Context) {
 
 	redirectURL := getFrontendURL() + "#token=" + token
 	if useRefreshTokenEnabled() {
-		refreshTok, err := createRefreshToken(email, name)
+		refreshTok, err := createRefreshToken(userID, email, name)
 		if err == nil {
 			redirectURL += "&refresh_token=" + refreshTok
 		}
@@ -75,10 +97,10 @@ func HandleAuthMe(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid token"})
 		return
 	}
-	email, name, err := parseJWT(auth[7:])
+	userID, email, name, err := parseJWT(auth[7:])
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"email": email, "name": name})
+	c.JSON(http.StatusOK, gin.H{"user_id": userID, "email": email, "name": name})
 }

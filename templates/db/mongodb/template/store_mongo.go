@@ -20,9 +20,13 @@ func NewMongoStore(db *mongo.Database) Store {
 	return &mongoStore{coll: db.Collection(itemsCollection)}
 }
 
-func (m *mongoStore) ListItems() ([]Item, error) {
+func (m *mongoStore) ListItems(userID string) ([]Item, error) {
 	ctx := context.Background()
-	cur, err := m.coll.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "id", Value: 1}}))
+	filter := bson.M{}
+	if userID != "" {
+		filter["user_id"] = userID
+	}
+	cur, err := m.coll.Find(ctx, filter, options.Find().SetSort(bson.D{{Key: "id", Value: 1}}))
 	if err != nil {
 		return nil, err
 	}
@@ -34,10 +38,14 @@ func (m *mongoStore) ListItems() ([]Item, error) {
 	return list, nil
 }
 
-func (m *mongoStore) GetItem(id string) (Item, error) {
+func (m *mongoStore) GetItem(id, userID string) (Item, error) {
 	ctx := context.Background()
+	filter := bson.M{"id": id}
+	if userID != "" {
+		filter["user_id"] = userID
+	}
 	var item Item
-	err := m.coll.FindOne(ctx, bson.M{"id": id}).Decode(&item)
+	err := m.coll.FindOne(ctx, filter).Decode(&item)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return Item{}, ErrNotFound
@@ -56,7 +64,11 @@ func (m *mongoStore) CreateItem(item Item) error {
 func (m *mongoStore) UpdateItem(id string, item Item) error {
 	ctx := context.Background()
 	item.ID = id
-	res, err := m.coll.ReplaceOne(ctx, bson.M{"id": id}, item)
+	filter := bson.M{"id": id}
+	if item.UserID != "" {
+		filter["user_id"] = item.UserID
+	}
+	res, err := m.coll.ReplaceOne(ctx, filter, item)
 	if err != nil {
 		return err
 	}
@@ -66,9 +78,13 @@ func (m *mongoStore) UpdateItem(id string, item Item) error {
 	return nil
 }
 
-func (m *mongoStore) DeleteItem(id string) error {
+func (m *mongoStore) DeleteItem(id, userID string) error {
 	ctx := context.Background()
-	res, err := m.coll.DeleteOne(ctx, bson.M{"id": id})
+	filter := bson.M{"id": id}
+	if userID != "" {
+		filter["user_id"] = userID
+	}
+	res, err := m.coll.DeleteOne(ctx, filter)
 	if err != nil {
 		return err
 	}

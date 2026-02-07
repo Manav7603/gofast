@@ -4,8 +4,16 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+func getUserIDFiber(c *fiber.Ctx) string {
+	if id, ok := c.Locals("user_id").(string); ok {
+		return id
+	}
+	return ""
+}
+
 func listItemsFiber(c *fiber.Ctx) error {
-	list, err := store.ListItems()
+	userID := getUserIDFiber(c)
+	list, err := store.ListItems(userID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -14,7 +22,8 @@ func listItemsFiber(c *fiber.Ctx) error {
 
 func getItemFiber(c *fiber.Ctx) error {
 	id := c.Params("id")
-	item, err := store.GetItem(id)
+	userID := getUserIDFiber(c)
+	item, err := store.GetItem(id, userID)
 	if err != nil {
 		if err == ErrNotFound {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "not found"})
@@ -29,6 +38,7 @@ func createItemFiber(c *fiber.Ctx) error {
 	if err := c.BodyParser(&item); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
+	item.UserID = getUserIDFiber(c)
 	if err := store.CreateItem(item); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -37,11 +47,13 @@ func createItemFiber(c *fiber.Ctx) error {
 
 func updateItemFiber(c *fiber.Ctx) error {
 	id := c.Params("id")
+	userID := getUserIDFiber(c)
 	var item Item
 	if err := c.BodyParser(&item); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 	item.ID = id
+	item.UserID = userID
 	if err := store.UpdateItem(id, item); err != nil {
 		if err == ErrNotFound {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "not found"})
@@ -53,7 +65,8 @@ func updateItemFiber(c *fiber.Ctx) error {
 
 func deleteItemFiber(c *fiber.Ctx) error {
 	id := c.Params("id")
-	if err := store.DeleteItem(id); err != nil {
+	userID := getUserIDFiber(c)
+	if err := store.DeleteItem(id, userID); err != nil {
 		if err == ErrNotFound {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "not found"})
 		}

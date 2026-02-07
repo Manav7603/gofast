@@ -1,0 +1,6 @@
+
+	userID, err := EnsureUser(email, name, googleID)
+	if err != nil {
+		c.Redirect(http.StatusTemporaryRedirect, getFrontendURL()+"?error=user_failed")
+		return
+	}

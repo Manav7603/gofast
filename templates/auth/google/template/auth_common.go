@@ -27,6 +27,7 @@ func randomState() (string, error) {
 type googleUserInfo struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
+	ID    string `json:"id"` // Google user ID (for linking to users table)
 }
 
 var logRedirectURIDone sync.Once
@@ -65,23 +66,23 @@ func getOAuth2Config() *oauth2.Config {
 	}
 }
 
-func exchangeCodeAndGetUser(ctx context.Context, code string) (email, name string, err error) {
+func exchangeCodeAndGetUser(ctx context.Context, code string) (email, name, googleID string, err error) {
 	cfg := getOAuth2Config()
 	tok, err := cfg.Exchange(ctx, code)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	client := cfg.Client(ctx, tok)
 	resp, err := client.Get("https://www.googleapis.com/oauth2/v2/userinfo")
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	defer resp.Body.Close()
 	var u googleUserInfo
 	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return u.Email, u.Name, nil
+	return u.Email, u.Name, u.ID, nil
 }
 
 func getJWTSecret() []byte {
@@ -101,11 +102,17 @@ type claims struct {
 	jwt.RegisteredClaims
 }
 
-func createJWT(email, name string) (string, error) {
+// createJWT creates a JWT with optional userID (Sub). Use "" when no users table.
+func createJWT(userID, email, name string) (string, error) {
+	sub := userID
+	if sub == "" {
+		sub = email
+	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims{
 		Email: email,
 		Name:  name,
 		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   sub,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
@@ -113,18 +120,19 @@ func createJWT(email, name string) (string, error) {
 	return t.SignedString(getJWTSecret())
 }
 
-func parseJWT(tokenString string) (email, name string, err error) {
+// parseJWT returns userID (Sub), email, name. When no users table, userID may equal email.
+func parseJWT(tokenString string) (userID, email, name string, err error) {
 	tok, err := jwt.ParseWithClaims(tokenString, &claims{}, func(*jwt.Token) (interface{}, error) {
 		return getJWTSecret(), nil
 	})
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	c, ok := tok.Claims.(*claims)
 	if !ok || !tok.Valid {
-		return "", "", jwt.ErrSignatureInvalid
+		return "", "", "", jwt.ErrSignatureInvalid
 	}
-	return c.Email, c.Name, nil
+	return c.Subject, c.Email, c.Name, nil
 }
 
 func getFrontendURL() string {
@@ -141,6 +149,7 @@ func useRefreshTokenEnabled() bool {
 }
 
 type refreshEntry struct {
+	UserID    string
 	Email     string
 	Name      string
 	ExpiresAt time.Time
@@ -151,19 +160,19 @@ var (
 	refreshStoreMu sync.RWMutex
 )
 
-func createRefreshToken(email, name string) (string, error) {
+func createRefreshToken(userID, email, name string) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	tok := hex.EncodeToString(b)
 	refreshStoreMu.Lock()
-	refreshStore[tok] = refreshEntry{Email: email, Name: name, ExpiresAt: time.Now().Add(7 * 24 * time.Hour)}
+	refreshStore[tok] = refreshEntry{UserID: userID, Email: email, Name: name, ExpiresAt: time.Now().Add(7 * 24 * time.Hour)}
 	refreshStoreMu.Unlock()
 	return tok, nil
 }
 
-func validateRefreshToken(token string) (email, name string, ok bool) {
+func validateRefreshToken(token string) (userID, email, name string, ok bool) {
 	refreshStoreMu.Lock()
 	defer refreshStoreMu.Unlock()
 	e, exists := refreshStore[token]
@@ -171,16 +180,16 @@ func validateRefreshToken(token string) (email, name string, ok bool) {
 		if exists {
 			delete(refreshStore, token)
 		}
-		return "", "", false
+		return "", "", "", false
 	}
-	return e.Email, e.Name, true
+	return e.UserID, e.Email, e.Name, true
 }
 
 // RefreshAndIssueJWT validates the refresh token and returns a new access JWT. Used by HandleRefresh in each framework.
 func RefreshAndIssueJWT(refreshToken string) (accessToken string, err error) {
-	email, name, ok := validateRefreshToken(refreshToken)
+	userID, email, name, ok := validateRefreshToken(refreshToken)
 	if !ok {
 		return "", jwt.ErrTokenExpired
 	}
-	return createJWT(email, name)
+	return createJWT(userID, email, name)
 }

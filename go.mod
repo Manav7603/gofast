@@ -1,4 +1,4 @@
-module goboilerplate
+module github.com/manavpandya/Goboilerplate
 
 go 1.21
 

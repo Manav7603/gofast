@@ -2,9 +2,28 @@ package main
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 )
+
+// AuthMiddleware parses Bearer JWT and sets user_id in context. Next handlers can use c.Get("user_id").
+func AuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		auth := c.Request().Header.Get("Authorization")
+		if len(auth) < 8 || !strings.HasPrefix(auth, "Bearer ") {
+			return next(c)
+		}
+		userID, email, name, err := parseJWT(auth[7:])
+		if err != nil {
+			return next(c)
+		}
+		c.Set("user_id", userID)
+		c.Set("user_email", email)
+		c.Set("user_name", name)
+		return next(c)
+	}
+}
 
 func HandleGoogleLogin(c echo.Context) error {
 	state, err := randomState()
@@ -28,19 +47,20 @@ func HandleGoogleCallback(c echo.Context) error {
 		return c.Redirect(http.StatusTemporaryRedirect, getFrontendURL()+"?error=no_code")
 	}
 
-	email, name, err := exchangeCodeAndGetUser(c.Request().Context(), code)
+	email, name, googleID, err := exchangeCodeAndGetUser(c.Request().Context(), code)
 	if err != nil {
 		return c.Redirect(http.StatusTemporaryRedirect, getFrontendURL()+"?error=exchange_failed")
 	}
+__AFTER_EXCHANGE_USER__
 
-	token, err := createJWT(email, name)
+	token, err := createJWT(userID, email, name)
 	if err != nil {
 		return c.Redirect(http.StatusTemporaryRedirect, getFrontendURL()+"?error=token_failed")
 	}
 
 	redirectURL := getFrontendURL() + "#token=" + token
 	if useRefreshTokenEnabled() {
-		refreshTok, err := createRefreshToken(email, name)
+		refreshTok, err := createRefreshToken(userID, email, name)
 		if err == nil {
 			redirectURL += "&refresh_token=" + refreshTok
 		}
@@ -67,9 +87,9 @@ func HandleAuthMe(c echo.Context) error {
 	if len(auth) < 8 || auth[:7] != "Bearer " {
 		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "missing or invalid token"})
 	}
-	email, name, err := parseJWT(auth[7:])
+	userID, email, name, err := parseJWT(auth[7:])
 	if err != nil {
 		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "invalid token"})
 	}
-	return c.JSON(http.StatusOK, map[string]string{"email": email, "name": name})
+	return c.JSON(http.StatusOK, map[string]string{"user_id": userID, "email": email, "name": name})
 }

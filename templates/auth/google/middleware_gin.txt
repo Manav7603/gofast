@@ -1,3 +1,2 @@
 
-	// Auth middleware (Google OAuth) - configure in auth.go
-	// r.Use(AuthMiddleware())
+	r.Use(AuthMiddleware())
